@@ -104,11 +104,6 @@ export default function AppNavigator() {
           component={EditProfileScreen}
           options={{ title: "Edit Profile" }}
         />
-        <Stack.Screen
-          name="Home"
-          component={HomeScreen}
-          options={{ headerShown: false }}
-        />
       </Stack.Navigator>
     </NavigationContainer>
   );

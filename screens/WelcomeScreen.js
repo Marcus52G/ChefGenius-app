@@ -13,7 +13,8 @@ import { useNavigation } from "@react-navigation/native";
 
 export default function WelcomeScreen() {
   const navigation = useNavigation();
-  const [loading, setLoading] = useState(null); // "signup" | "login" | null
+  const [loading, setLoading] = useState(null); // "signup" | "login" | "guest" | null
+  const [imageError, setImageError] = useState(false); // fallback if background image fails to load
 
   const handleSignUp = () => {
     setLoading("signup");
@@ -21,7 +22,7 @@ export default function WelcomeScreen() {
       setLoading(null);
       navigation.navigate("SignUp"); // Navigate to SignUpScreen
     }, 500);
-  };
+  }; 
 
   const handleLogin = () => {
     setLoading("login");
@@ -40,11 +41,72 @@ export default function WelcomeScreen() {
     }, 500);
   };
 
-  return (
+  return imageError ? (
+    <View style={[styles.background, { backgroundColor: "#1f2937" }]}>
+      <View style={styles.overlay}>
+        {/* Logo */}
+        <View style={styles.logoBox}>
+          <Text style={styles.logoText}>
+            Chef<Text style={styles.logoHighlight}>Genius</Text>
+          </Text>
+        </View>
+
+        {/* Subtitle */}
+        <Text style={styles.subtitle}>
+          Unlock your inner chef. Discover amazing Kenyan recipes tailored just for you.
+        </Text>
+
+        {/* Signup Button */}
+        <TouchableOpacity
+          onPress={handleSignUp}
+          style={[styles.button, styles.signupButton, loading && styles.disabled]}
+          disabled={loading !== null}
+          activeOpacity={0.8}
+        >
+          {loading === "signup" ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.signupText}>Create Account</Text>
+          )}
+        </TouchableOpacity>
+
+        {/* Login Button */}
+        <TouchableOpacity
+          onPress={handleLogin}
+          style={[styles.button, styles.loginButton, loading && styles.disabled]}
+          disabled={loading !== null}
+          activeOpacity={0.8}
+        >
+          {loading === "login" ? (
+            <ActivityIndicator color="#000" />
+          ) : (
+            <Text style={styles.loginText}>Log In</Text>
+          )}
+        </TouchableOpacity>
+
+        {/* Guest Button */}
+        <TouchableOpacity
+          onPress={handleGuest}
+          disabled={loading !== null}
+          style={styles.guestButton}
+          activeOpacity={0.7}
+        >
+          {loading === "guest" ? (
+            <ActivityIndicator color="#d1d5db" />
+          ) : (
+            <Text style={styles.guestText}>Continue as Guest</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      <StatusBar style="light" />
+    </View>
+  ) : (
     <ImageBackground
       source={require("../assets/images/welcome.png")}
       style={styles.background}
       resizeMode="cover"
+      onError={() => setImageError(true)}
     >
       <View style={styles.overlay}>
         {/* Logo */}

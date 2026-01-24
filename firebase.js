@@ -2,10 +2,12 @@
 import { initializeApp, getApps } from "firebase/app";
 import {
   initializeAuth,
-  getReactNativePersistence
+  getReactNativePersistence,
+  browserLocalPersistence
 } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { Platform } from "react-native";
 import ReactNativeAsyncStorage from "@react-native-async-storage/async-storage";
 
 // Your Firebase configuration
@@ -22,10 +24,19 @@ const firebaseConfig = {
 // Prevent multiple initializations
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// ✅ Proper Auth initialization for React Native
-const auth = initializeAuth(app, {
-  persistence: getReactNativePersistence(ReactNativeAsyncStorage),
-});
+// ✅ Platform-aware Auth initialization
+let auth;
+if (Platform.OS === 'web') {
+  // For web, use browser persistence
+  auth = initializeAuth(app, {
+    persistence: browserLocalPersistence
+  });
+} else {
+  // For React Native, use AsyncStorage persistence
+  auth = initializeAuth(app, {
+    persistence: getReactNativePersistence(ReactNativeAsyncStorage),
+  });
+}
 auth.languageCode = "en";
 
 // Firestore
