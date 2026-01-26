@@ -68,7 +68,7 @@ export default function WelcomeScreen() {
           ) : (
             <Text style={styles.signupText}>Create Account</Text>
           )}
-        </TouchableOpacity>
+        </TouchableOpacity>w
 
         {/* Login Button */}
         <TouchableOpacity
@@ -103,7 +103,7 @@ export default function WelcomeScreen() {
     </View>
   ) : (
     <ImageBackground
-      source={require("../assets/images/welcome.png")}
+      source={require("../assets/images/welcome.jpg")}
       style={styles.background}
       resizeMode="cover"
       onError={() => setImageError(true)}
