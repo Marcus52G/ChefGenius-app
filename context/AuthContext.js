@@ -9,6 +9,7 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
+  const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
     if (!auth) {
@@ -27,6 +28,8 @@ export function AuthProvider({ children }) {
         (user) => {
           console.log("Auth state changed:", user ? user.email : "No user");
           setCurrentUser(user);
+          // if a real user is present, ensure guest flag is cleared
+          if (user) setIsGuest(false);
           setLoading(false);
           setAuthError(null);
         },
@@ -50,20 +53,36 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = async () => {
+    console.log('AuthContext: logout called');
     try {
+      if (!auth) {
+        console.error('AuthContext: auth is not initialized');
+        setAuthError('Authentication not initialized');
+        return;
+      }
       await signOut(auth);
+      console.log('AuthContext: signOut succeeded');
       setCurrentUser(null);
+      setIsGuest(false);
     } catch (error) {
-      console.error("Logout error:", error);
-      setAuthError(error.message);
+      console.error('AuthContext: Logout error:', error);
+      setAuthError(error.message || String(error));
+      throw error;
     }
+  };
+
+  const signInAsGuest = () => {
+    setIsGuest(true);
+    setCurrentUser(null);
   };
 
   const value = {
     currentUser,
     loading,
     logout,
-    authError
+    authError,
+    isGuest,
+    signInAsGuest,
   };
 
   return (

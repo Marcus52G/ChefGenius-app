@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { AuthContext } from '../context/AuthContext';
+import { resolveImage } from '../utils/imageResolver';
 import { doc, getDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
@@ -65,7 +66,10 @@ export default function ProfileScreen() {
         const querySnapshot = await getDocs(q);
         const recipes = [];
         querySnapshot.forEach((doc) => {
-          recipes.push({ id: doc.id, ...doc.data() });
+          const data = { id: doc.id, ...doc.data() };
+          // Resolve image to a proper source (local require number or {uri:...})
+          data.image = resolveImage(data);
+          recipes.push(data);
         });
         setUserRecipes(recipes);
       }
@@ -77,23 +81,36 @@ export default function ProfileScreen() {
   };
 
   const handleLogout = async () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        onPress: async () => {
-          setLoggingOut(true);
-          try {
-            await logout();
-            setLoggingOut(false);
-          } catch (error) {
-            setLoggingOut(false);
-            Alert.alert('Error', 'Failed to sign out');
-          }
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign Out',
+          onPress: async () => {
+            console.log('ProfileScreen: user confirmed sign out');
+            setLoggingOut(true);
+            try {
+              await logout();
+              setLoggingOut(false);
+              // Ensure we return to the welcome screen after logout
+              try {
+                navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] });
+              } catch (navErr) {
+                console.warn('Navigation reset after logout failed', navErr);
+              }
+            } catch (error) {
+              setLoggingOut(false);
+              console.error('ProfileScreen: logout error', error);
+              Alert.alert('Error', 'Failed to sign out');
+            }
+          },
+          style: 'destructive',
         },
-        style: 'destructive',
-      },
-    ]);
+      ],
+      { cancelable: true }
+    );
   };
 
   const handleDeleteRecipe = (recipeId) => {
@@ -185,7 +202,19 @@ export default function ProfileScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.logoutButton}
-              onPress={handleLogout}
+                onPress={async () => {
+                  console.log('ProfileScreen: Sign Out button pressed');
+                  setLoggingOut(true);
+                  try {
+                    await logout();
+                    navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] });
+                  } catch (error) {
+                    console.error('ProfileScreen: logout failed', error);
+                    Alert.alert('Error', 'Failed to sign out');
+                  } finally {
+                    setLoggingOut(false);
+                  }
+                }}
               disabled={loggingOut}
             >
               {loggingOut ? (
@@ -205,8 +234,8 @@ export default function ProfileScreen() {
             userRecipes.map((recipe) => (
               <View key={recipe.id} style={styles.recipeCard}>
                 {recipe.image && (
-                  <Image source={{ uri: recipe.image }} style={styles.recipeImage} />
-                )}
+                    <Image source={typeof recipe.image === 'object' || typeof recipe.image === 'number' ? recipe.image : resolveImage(recipe)} style={styles.recipeImage} />
+                  )}
                 <View style={styles.recipeInfo}>
                   <Text style={styles.recipeTitle} numberOfLines={1}>
                     {recipe.title}

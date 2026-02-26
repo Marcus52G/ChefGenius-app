@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { AuthContext } from "../context/AuthContext";
+import { resolveImage } from '../utils/imageResolver';
 import { RecipeContext } from "../context/RecipeContext";
 import { doc, deleteDoc } from "firebase/firestore";
 import { db } from "../firebase";
@@ -40,7 +41,7 @@ export default function DetailsScreen() {
 
   // Defensive fallbacks for common fields and alternate names
   const title = recipe?.title || "Recipe";
-  const imageUri = recipe?.image || recipe?.imageUrl || `https://picsum.photos/seed/${title}/800/600`;
+  const imageSource = resolveImage(recipe) || { uri: `https://picsum.photos/seed/${title}/800/600` };
   const prepTime = recipe?.prepTime || recipe?.time || "—";
   const difficulty = recipe?.difficulty || "—";
   const calories = recipe?.calories || recipe?.cal || "—";
@@ -175,7 +176,7 @@ export default function DetailsScreen() {
         </View>
 
         <View style={styles.imageWrap}>
-          <Image source={{ uri: imageUri }} style={styles.image} />
+          <Image source={imageSource} style={styles.image} />
         </View>
 
         <Text style={styles.title}>{title}</Text>

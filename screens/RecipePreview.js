@@ -2,6 +2,7 @@
 import React from "react";
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { resolveImage } from '../utils/imageResolver';
 
 export default function RecipePreview() {
   const navigation = useNavigation();
@@ -10,7 +11,7 @@ export default function RecipePreview() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Image source={{ uri: recipe.image }} style={styles.image} />
+      <Image source={resolveImage(recipe)} style={styles.image} />
       <Text style={styles.title}>{recipe.title}</Text>
       <Text style={styles.meta}>
         {recipe.prepTime} • {recipe.difficulty} • {recipe.calories} kcal

@@ -12,13 +12,71 @@ import {
   ActivityIndicator,
   SafeAreaView,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { collection, query, getDocs } from "firebase/firestore";
 import { db } from "../firebase";
 import { RecipeContext } from "../context/RecipeContext";
+import { AuthContext } from "../context/AuthContext";
 import { CATEGORIES } from "../constants";
 import RecipeCard from "./RecipeCard";
+
+// ✅ IMAGE MAP — all local assets registered here
+const imageMap = {
+  "ugali & sukuma wiki": require("../assets/images/Ugali & Sukuma Wiki.png"),
+  "ugali": require("../assets/images/Ugali & Sukuma Wiki.png"),
+  "pilau": require("../assets/images/pilau.png.jpg"),
+  "mutura": require("../assets/images/mutura.png.jpg"),
+  "kmutura": require("../assets/images/kmutura.jpg"),
+  "nyama choma": require("../assets/images/nyam choma.png.jpg"),
+  "kenyan succotash": require("../assets/images/succotash.png.jpg"),
+  "egg delicacy": require("../assets/images/view-delicious-egg-dish.jpg"),
+  "fried meat with rice": require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+  "chapati": require("../assets/images/Chapati.jpg"),
+  "githeri": require("../assets/images/Githeri.jpg"),
+  "githeri with vegetables": require("../assets/images/succotash.png.jpg"),
+  "irio": require("../assets/images/Mukimo.jpg"),
+  "kachumbari": require("../assets/images/Kachumbari.jpg"),
+  "samosa": require("../assets/images/Samosa.jpg"),
+  "mandazi": require("../assets/images/Mandazi.jpg"),
+  "matoke": require("../assets/images/Mukimo.jpg"),
+  "sukuma wiki stir-fry": require("../assets/images/Ugali & Sukuma Wiki.png"),
+  "kenyan beef stew": require("../assets/images/beef stew with chopped potatoes.jpg"),
+  "ugali with nyama": require("../assets/images/Ugali Nyama.jpg"),
+  "beans stew": require("../assets/images/Beans.jpg"),
+  "grilled fish": require("../assets/images/Grilled Fish.jpg"),
+  "roasted pumpkin": require("../assets/images/Roasted Pumpkin.jpg"),
+};
+
+// Fallback image for recipes not found in the map
+const DEFAULT_IMAGE = require("../assets/images/Ugali & Sukuma Wiki.png");
+
+// ✅ Helper: resolve image safely from a Firestore recipe
+function resolveImage(recipe) {
+  // If image is already a local require() (number), use it directly
+  if (typeof recipe.image === "number") return recipe.image;
+
+  // If image is a valid remote URL, return it as a uri source
+  if (typeof recipe.image === "string" && recipe.image.startsWith("http")) {
+    return { uri: recipe.image };
+  }
+
+  // Try to match by title in imageMap
+  if (recipe.title) {
+    const key = recipe.title.trim().toLowerCase();
+    if (imageMap[key]) return imageMap[key];
+  }
+
+  // Try to match by image string field in imageMap
+  if (typeof recipe.image === "string" && recipe.image.trim()) {
+    const key = recipe.image.trim().toLowerCase();
+    if (imageMap[key]) return imageMap[key];
+  }
+
+  // Fallback
+  return DEFAULT_IMAGE;
+}
 
 // Default Kenyan recipes to ensure Home shows more food types
 const defaultKenyanRecipes = [
@@ -26,7 +84,7 @@ const defaultKenyanRecipes = [
     id: "ugali-1",
     title: "Ugali & Sukuma Wiki",
     description: "Maize porridge served with sautéed collard greens.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Ugali & Sukuma Wiki.png"),
     tags: ["Kenyan", "Dinner", "Vegetarian"],
     prepTime: "30 mins",
     difficulty: "Easy",
@@ -205,7 +263,7 @@ const defaultKenyanRecipes = [
     id: "chapati-1",
     title: "Chapati",
     description: "Soft flatbread, a staple in Kenyan cuisine.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Chapati.jpg"),
     tags: ["Kenyan", "Bread", "Breakfast"],
     prepTime: "40 mins",
     difficulty: "Medium",
@@ -229,7 +287,7 @@ const defaultKenyanRecipes = [
     id: "beans-1",
     title: "Githeri",
     description: "Mixed maize and beans, a traditional Kenyan comfort food.",
-    image: require("../assets/images/succotash.png.jpg"),
+    image: require("../assets/images/Githeri.jpg"),
     tags: ["Kenyan", "Vegetarian", "Comfort"],
     prepTime: "60 mins",
     difficulty: "Easy",
@@ -253,7 +311,7 @@ const defaultKenyanRecipes = [
     id: "irio-1",
     title: "Irio",
     description: "Mashed potatoes with corn and peas, a Kikuyu delicacy.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Mukimo.jpg"),
     tags: ["Kenyan", "Vegetarian", "Comfort"],
     prepTime: "35 mins",
     difficulty: "Easy",
@@ -277,7 +335,7 @@ const defaultKenyanRecipes = [
     id: "kachumbari-1",
     title: "Kachumbari",
     description: "Fresh tomato and onion salad, perfect with nyama choma.",
-    image: require("../assets/images/view-delicious-egg-dish.jpg"),
+    image: require("../assets/images/Kachumbari.jpg"),
     tags: ["Kenyan", "Salad", "Vegetarian"],
     prepTime: "15 mins",
     difficulty: "Easy",
@@ -301,7 +359,7 @@ const defaultKenyanRecipes = [
     id: "samosa-1",
     title: "Samosa",
     description: "Crispy fried pastry with spiced filling, popular street snack.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Samosa.jpg"),
     tags: ["Kenyan", "Snack", "Meat"],
     prepTime: "50 mins",
     difficulty: "Medium",
@@ -326,7 +384,7 @@ const defaultKenyanRecipes = [
     id: "mandazi-1",
     title: "Mandazi",
     description: "Deep-fried dough balls, a popular Kenyan breakfast treat.",
-    image: require("../assets/images/view-delicious-egg-dish.jpg"),
+    image: require("../assets/images/Mandazi.jpg"),
     tags: ["Kenyan", "Breakfast", "Snack"],
     prepTime: "30 mins",
     difficulty: "Easy",
@@ -351,7 +409,7 @@ const defaultKenyanRecipes = [
     id: "matoke-1",
     title: "Matoke",
     description: "Steamed green bananas in tomato sauce, a staple West African dish.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Mukimo.jpg"),
     tags: ["Kenyan", "Vegetarian", "Comfort"],
     prepTime: "45 mins",
     difficulty: "Medium",
@@ -376,7 +434,7 @@ const defaultKenyanRecipes = [
     id: "sukuma-1",
     title: "Sukuma Wiki Stir-fry",
     description: "Sautéed collard greens with tomatoes and onions.",
-    image: require("../assets/images/succotash.png.jpg"),
+    image: require("../assets/images/Ugali & Sukuma Wiki.png"),
     tags: ["Kenyan", "Vegetarian", "Healthy"],
     prepTime: "20 mins",
     difficulty: "Easy",
@@ -401,7 +459,7 @@ const defaultKenyanRecipes = [
     id: "beef-stew-1",
     title: "Kenyan Beef Stew",
     description: "Tender beef in rich tomato and onion broth.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/beef stew with chopped potatoes.jpg"),
     tags: ["Kenyan", "Meat", "Dinner"],
     prepTime: "90 mins",
     difficulty: "Medium",
@@ -424,35 +482,10 @@ const defaultKenyanRecipes = [
     ],
   },
   {
-    id: "peas-1",
-    title: "Kienyeji Peas",
-    description: "Traditional Kenyan peas and corn mixed with spices.",
-    image: require("../assets/images/succotash.png.jpg"),
-    tags: ["Kenyan", "Vegetarian", "Comfort"],
-    prepTime: "40 mins",
-    difficulty: "Easy",
-    calories: "280",
-    ingredients: [
-      "2 cups green peas",
-      "2 cups corn kernels",
-      "1 onion, chopped",
-      "2 tbsp oil",
-      "1 tsp cumin",
-      "Salt and pepper",
-    ],
-    instructions: [
-      "Boil peas and corn together until tender.",
-      "Heat oil and sauté onions.",
-      "Add cooked peas and corn.",
-      "Season with cumin, salt, and pepper.",
-      "Stir well and serve hot.",
-    ],
-  },
-  {
     id: "ugali-nyama-1",
     title: "Ugali with Nyama",
     description: "Maize porridge served with grilled meat.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Ugali Nyama.jpg"),
     tags: ["Kenyan", "Meat", "Dinner"],
     prepTime: "55 mins",
     difficulty: "Medium",
@@ -501,7 +534,7 @@ const defaultKenyanRecipes = [
     id: "beans-stew-1",
     title: "Beans Stew",
     description: "Slow-cooked beans with tomatoes and spices.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
+    image: require("../assets/images/Beans.jpg"),
     tags: ["Kenyan", "Vegetarian", "Comfort"],
     prepTime: "75 mins",
     difficulty: "Easy",
@@ -526,7 +559,7 @@ const defaultKenyanRecipes = [
     id: "fish-1",
     title: "Grilled Fish",
     description: "Fresh fish grilled with lemon and herbs.",
-    image: require("../assets/images/view-delicious-egg-dish.jpg"),
+    image: require("../assets/images/Grilled Fish.jpg"),
     tags: ["Kenyan", "Fish", "Dinner"],
     prepTime: "30 mins",
     difficulty: "Medium",
@@ -547,35 +580,10 @@ const defaultKenyanRecipes = [
     ],
   },
   {
-    id: "naan-1",
-    title: "Naan Bread",
-    description: "Soft Indian-inspired flatbread popular in Kenya.",
-    image: require("../assets/images/side-view-pilaf-with-stewed-beef-meat-plate.jpg"),
-    tags: ["Kenyan", "Bread", "Snack"],
-    prepTime: "35 mins",
-    difficulty: "Medium",
-    calories: "310",
-    ingredients: [
-      "2 cups flour",
-      "1/2 cup yogurt",
-      "1 tsp baking soda",
-      "1 tsp salt",
-      "2 tbsp oil",
-      "Garlic and butter",
-    ],
-    instructions: [
-      "Mix flour, salt, and baking soda.",
-      "Add yogurt and oil, knead dough.",
-      "Let rise for 20 minutes.",
-      "Heat griddle and cook naan.",
-      "Brush with garlic butter before serving.",
-    ],
-  },
-  {
     id: "pumpkin-1",
     title: "Roasted Pumpkin",
     description: "Caramelized pumpkin chunks seasoned with spices.",
-    image: require("../assets/images/succotash.png.jpg"),
+    image: require("../assets/images/Roasted Pumpkin.jpg"),
     tags: ["Kenyan", "Vegetarian", "Side"],
     prepTime: "40 mins",
     difficulty: "Easy",
@@ -600,7 +608,8 @@ const defaultKenyanRecipes = [
 export default function HomeScreen() {
   const navigation = useNavigation();
   const { recipes = [], addRecipe } = useContext(RecipeContext) || {};
-  const [query, setQuery] = useState("");
+  const { logout } = useContext(AuthContext);
+  const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [filtered, setFiltered] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -613,10 +622,15 @@ export default function HomeScreen() {
       setLoading(true);
       const q = query(collection(db, "recipes"));
       const querySnapshot = await getDocs(q);
-      const firestoreRecipes = querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
+      const firestoreRecipes = querySnapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          // ✅ Resolve image safely — never use raw string as asset path
+          image: resolveImage({ ...data, id: doc.id }),
+        };
+      });
       setAllRecipes(firestoreRecipes);
       setLoading(false);
     } catch (error) {
@@ -632,50 +646,54 @@ export default function HomeScreen() {
     }, [])
   );
 
-  // Filter recipes whenever query, category, or recipes change
+  // Filter recipes whenever searchQuery, category, or recipes change
   useEffect(() => {
     setLoading(true);
-    
+
     // Combine default recipes with Firestore recipes and context recipes
     let data = [
       ...defaultKenyanRecipes,
       ...allRecipes,
-      ...(Array.isArray(recipes) ? recipes : [])
+      ...(Array.isArray(recipes) ? recipes : []),
     ];
-    
+
     // Remove duplicates by ID
     const uniqueRecipes = Array.from(
-      new Map(data.map(item => [item.id, item])).values()
+      new Map(data.map((item) => [item.id, item])).values()
     );
-    
+
     // Filter by category
     if (activeCategory && activeCategory !== "All") {
-      data = uniqueRecipes.filter((item) =>
-        Array.isArray(item.tags) &&
-        item.tags.some((tag) => 
-          String(tag).toLowerCase() === activeCategory.toLowerCase()
-        )
+      data = uniqueRecipes.filter(
+        (item) =>
+          Array.isArray(item.tags) &&
+          item.tags.some(
+            (tag) =>
+              String(tag).toLowerCase() === activeCategory.toLowerCase()
+          )
       );
     } else {
       data = uniqueRecipes;
     }
-    
+
     // Filter by search query
-    if (query && query.trim()) {
-      const q = query.toLowerCase().trim();
+    if (searchQuery && searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
       data = data.filter(
         (item) =>
           (item.title && item.title.toLowerCase().includes(q)) ||
-          (Array.isArray(item.tags) && 
+          (Array.isArray(item.tags) &&
             item.tags.some((tag) => String(tag).toLowerCase().includes(q))) ||
           (Array.isArray(item.ingredients) &&
-            item.ingredients.some((ing) => String(ing).toLowerCase().includes(q)))
+            item.ingredients.some((ing) =>
+              String(ing).toLowerCase().includes(q)
+            ))
       );
     }
-    
+
     setFiltered(data);
     setLoading(false);
-  }, [query, activeCategory, allRecipes, recipes]);
+  }, [searchQuery, activeCategory, allRecipes, recipes]);
 
   const openDetail = (recipe) => {
     navigation.navigate("Details", { recipe });
@@ -691,11 +709,8 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  // Clear search when screen is focused (optional)
   useFocusEffect(
     useCallback(() => {
-      // Optionally clear search when coming back to home
-      // setQuery("");
       return () => {};
     }, [])
   );
@@ -707,10 +722,7 @@ export default function HomeScreen() {
         key={cat}
         onPress={() => setActiveCategory(cat)}
         activeOpacity={0.8}
-        style={[
-          styles.categoryButton,
-          isActive && styles.categoryActive,
-        ]}
+        style={[styles.categoryButton, isActive && styles.categoryActive]}
       >
         <Text
           style={[
@@ -725,8 +737,8 @@ export default function HomeScreen() {
   };
 
   const renderRecipeItem = ({ item, index }) => (
-    <RecipeCard 
-      recipe={item} 
+    <RecipeCard
+      recipe={item}
       onPress={() => openDetail(item)}
       index={index}
     />
@@ -735,18 +747,20 @@ export default function HomeScreen() {
   const renderEmptyState = () => (
     <View style={styles.empty}>
       <Text style={styles.emptyTitle}>
-        {query || activeCategory !== "All" ? "No matching recipes" : "No recipes yet"}
+        {searchQuery || activeCategory !== "All"
+          ? "No matching recipes"
+          : "No recipes yet"}
       </Text>
       <Text style={styles.emptyText}>
-        {query || activeCategory !== "All" 
-          ? "Try a different search or category" 
+        {searchQuery || activeCategory !== "All"
+          ? "Try a different search or category"
           : "Add your first recipe using the + button!"}
       </Text>
-      {(query || activeCategory !== "All") && (
-        <TouchableOpacity 
+      {(searchQuery || activeCategory !== "All") && (
+        <TouchableOpacity
           style={styles.clearButton}
           onPress={() => {
-            setQuery("");
+            setSearchQuery("");
             setActiveCategory("All");
           }}
         >
@@ -759,26 +773,36 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" backgroundColor="#F7F7FB" />
-      
-      {/* Header with Back Button */}
+
+      {/* Header */}
       <View style={styles.headerWrapper}>
-        <TouchableOpacity 
-          onPress={() => navigation.goBack()}
+        <TouchableOpacity
+          onPress={async () => {
+            try {
+              await logout();
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "Welcome" }],
+              });
+            } catch (error) {
+              Alert.alert("Error", "Failed to sign out");
+            }
+          }}
           style={styles.backButton}
           activeOpacity={0.7}
         >
           <Text style={styles.backButtonText}>‹</Text>
         </TouchableOpacity>
-        
+
         <View style={styles.headerLeft}>
           <Text style={styles.header}>
             Chef<Text style={styles.headerHighlight}>Genius</Text>
           </Text>
           <Text style={styles.subHeader}>Discover Kenyan favorites</Text>
         </View>
-        
-        <TouchableOpacity 
-          style={styles.addButton} 
+
+        <TouchableOpacity
+          style={styles.addButton}
           onPress={() => navigation.navigate("AddTab")}
           activeOpacity={0.7}
         >
@@ -791,8 +815,8 @@ export default function HomeScreen() {
         <TextInput
           placeholder="Search recipes, ingredients, tags..."
           placeholderTextColor="#9CA3AF"
-          value={query}
-          onChangeText={setQuery}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
           style={styles.search}
           clearButtonMode="while-editing"
           returnKeyType="search"
@@ -818,13 +842,15 @@ export default function HomeScreen() {
       ) : (
         <FlatList
           data={filtered}
-          keyExtractor={(item) => item?.id ? String(item.id) : Math.random().toString()}
+          keyExtractor={(item) =>
+            item?.id ? String(item.id) : Math.random().toString()
+          }
           renderItem={renderRecipeItem}
           numColumns={2}
           columnWrapperStyle={styles.row}
           contentContainerStyle={[
             styles.listContent,
-            filtered.length === 0 && styles.emptyListContent
+            filtered.length === 0 && styles.emptyListContent,
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -844,9 +870,9 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { 
-    flex: 1, 
-    backgroundColor: "#F7F7FB" 
+  safe: {
+    flex: 1,
+    backgroundColor: "#F7F7FB",
   },
   headerWrapper: {
     flexDirection: "row",
@@ -860,18 +886,18 @@ const styles = StyleSheet.create({
   headerLeft: {
     flex: 1,
   },
-  header: { 
-    fontSize: 24, 
-    fontWeight: "800", 
-    color: "#111827" 
+  header: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#111827",
   },
-  headerHighlight: { 
-    color: "#2563EB" 
+  headerHighlight: {
+    color: "#2563EB",
   },
-  subHeader: { 
-    fontSize: 12, 
-    color: "#6B7280", 
-    marginTop: 2 
+  subHeader: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginTop: 2,
   },
   backButton: {
     width: 40,
@@ -880,10 +906,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 8,
   },
-  backButtonText: { 
-    fontSize: 28, 
-    color: "#2563EB", 
-    fontWeight: "bold" 
+  backButtonText: {
+    fontSize: 28,
+    color: "#2563EB",
+    fontWeight: "bold",
   },
   addButton: {
     width: 44,
@@ -898,14 +924,14 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  addButtonText: { 
-    fontSize: 26, 
-    color: "#FFFFFF", 
-    lineHeight: 30 
+  addButtonText: {
+    fontSize: 26,
+    color: "#FFFFFF",
+    lineHeight: 30,
   },
-  searchWrap: { 
-    paddingHorizontal: 20, 
-    marginBottom: 12 
+  searchWrap: {
+    paddingHorizontal: 20,
+    marginBottom: 12,
   },
   search: {
     height: 48,
@@ -922,7 +948,7 @@ const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 1,
   },
-  categories: { 
+  categories: {
     height: 56,
     marginBottom: 16,
     marginTop: 0,
@@ -930,7 +956,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     flexGrow: 0,
   },
-  categoriesContent: { 
+  categoriesContent: {
     paddingHorizontal: 20,
     paddingVertical: 4,
   },
@@ -952,18 +978,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  categoryActive: { 
-    backgroundColor: "#2563EB", 
-    borderColor: "#2563EB" 
+  categoryActive: {
+    backgroundColor: "#2563EB",
+    borderColor: "#2563EB",
   },
-  categoryText: { 
-    color: "#374151", 
-    fontSize: 13, 
-    fontWeight: "500" 
+  categoryText: {
+    color: "#374151",
+    fontSize: 13,
+    fontWeight: "500",
   },
-  categoryTextActive: { 
-    color: "#FFFFFF", 
-    fontWeight: "600" 
+  categoryTextActive: {
+    color: "#FFFFFF",
+    fontWeight: "600",
   },
   listContent: {
     paddingHorizontal: 20,
@@ -988,23 +1014,23 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     fontSize: 14,
   },
-  empty: { 
-    flex: 1, 
-    justifyContent: "center", 
-    alignItems: "center", 
+  empty: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
     paddingHorizontal: 20,
     paddingTop: 60,
   },
-  emptyTitle: { 
-    fontSize: 20, 
-    fontWeight: "700", 
-    color: "#1F2937", 
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1F2937",
     marginBottom: 8,
     textAlign: "center",
   },
-  emptyText: { 
-    color: "#6B7280", 
-    textAlign: "center", 
+  emptyText: {
+    color: "#6B7280",
+    textAlign: "center",
     fontSize: 14,
     lineHeight: 20,
     marginBottom: 20,

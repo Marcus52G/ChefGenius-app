@@ -18,20 +18,31 @@ export default function SignInScreen({ navigation }) {
     setLoading(true);
     try {
       // Sign in with Firebase Auth
+      if (!auth) {
+        console.error('SignInScreen: auth is not initialized');
+        setError('Authentication not initialized');
+        setLoading(false);
+        return;
+      }
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      console.log('SignIn successful:', userCredential.user?.email);
       setLoading(false);
       Alert.alert('Success', 'Signed in successfully!');
       navigation.navigate('MainTabs');
     } catch (err) {
       setLoading(false);
+      console.error('SignInScreen: signIn error', err);
+      if (err && err.code) console.error('SignInScreen: error.code =', err.code);
       if (err.code === 'auth/invalid-email') {
         setError('Invalid email address');
       } else if (err.code === 'auth/user-not-found') {
         setError('User not found');
       } else if (err.code === 'auth/wrong-password') {
         setError('Incorrect password');
+      } else if (err.code === 'auth/invalid-credential') {
+        setError('Invalid authentication credential. Try again.');
       } else {
-        setError(err.message);
+        setError(err.message || 'Sign in failed');
       }
     }
   };
